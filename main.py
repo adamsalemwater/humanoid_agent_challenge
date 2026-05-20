@@ -31,8 +31,8 @@ def main():
         # Environment processes the action and updates the state
         obs, is_done = env.step(action)
         
-        # Pausing briefly so we can read the output step by step
-        time.sleep(1.5)
+        # Long pause since we're using free API
+        time.sleep(12)
         
     print("\nSimulation ended.")
     

@@ -8,7 +8,7 @@ load_dotenv()
 
 class LLMAgent:
     def __init__(self):
-        # Configure the Gemini API
+        # Configuring the Gemini API
         genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
         
         # The System Instruction acts as the rulebook
@@ -34,7 +34,7 @@ class LLMAgent:
         
         # Initialising the model 
         self.model = genai.GenerativeModel(
-            model_name="gemini-1.5-flash",
+            model_name="gemini-2.5-flash",
             system_instruction=system_instruction
         )
         
