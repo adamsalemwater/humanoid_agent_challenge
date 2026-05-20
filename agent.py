@@ -1,18 +1,18 @@
 import os
 import json
 from dotenv import load_dotenv
-from openai import OpenAI
+import google.generativeai as genai
 
-# Load the API key from .env file
+# Load the API key from your .env file
 load_dotenv()
 
 class LLMAgent:
     def __init__(self):
-        # Initialising OpenAI client with the API key from environment variables
-        self.client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        # Configure the Gemini API
+        genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
         
-        # self.system_prompt is the initial instruction we give to the LLM to set up the scenario and rules of the environment.
-        self.system_prompt = """
+        # The System Instruction acts as the rulebook
+        system_instruction = """
         You are an intelligent agent trapped in a 2D grid world. 
         Your goal is to find and grab the Target (Key).
         
@@ -32,43 +32,39 @@ class LLMAgent:
         }
         """
         
-        # We store the history so the agent remembers what it just did
-        self.history = [
-            {"role": "system", "content": self.system_prompt}
-        ]
+        # Initialising the model 
+        self.model = genai.GenerativeModel(
+            model_name="gemini-1.5-flash",
+            system_instruction=system_instruction
+        )
+        
+        # Start a chat session so the agent remembers its past steps
+        self.chat = self.model.start_chat(history=[])
 
     def get_action(self, observation: str) -> str:
         """
-        Takes the environment text, passes it to the LLM, and extracts the action.
+        Takes the environment text, passes it to Gemini, and extracts the action.
         """
-        # Adding new observation to the history so the LLM has full context of what's currently happening
-        self.history.append({"role": "user", "content": f"Observation:\n{observation}"})
+        prompt = f"Observation:\n{observation}"
         
         try:
-            # Calling Open AI API
-            response = self.client.chat.completions.create(
-                model="gpt-4o-mini", 
-                messages=self.history,
-                # Pure JSON output with no extra text
-                response_format={"type": "json_object"}, 
-                # Low temeperature to keep the responses as logical as possible to reduce hallucinations
-                temperature=0.2 
+            # Call Gemini, enforcing JSON output
+            response = self.chat.send_message(
+                prompt,
+                generation_config=genai.GenerationConfig(
+                    response_mime_type="application/json", 
+                    temperature=0.2 
+                )
             )
             
-            # Extracting the text and parsing the JSON content
-            reply_text = response.choices[0].message.content
-            
-            # Store the assistant's reply in history so it remembers its own past thoughts
-            self.history.append({"role": "assistant", "content": reply_text})
-            
+            # Parse the JSON response
+            reply_text = response.text
             parsed_json = json.loads(reply_text)
             
-            # Printing the reasoning to the terminal
             print(f"\nAgent Thinking: {parsed_json.get('reasoning', 'No reasoning provided.')}")
             
             return parsed_json.get("action", "unknown_action")
             
         except Exception as e:
             print(f"Error calling LLM: {e}")
-            # If the API fails, we return an invalid action so the loop doesn't crash
             return "error"
